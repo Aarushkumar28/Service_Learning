@@ -35,6 +35,9 @@ jest.mock('expo-sharing', () => ({
   shareAsync: jest.fn(async () => ({})),
 }));
 
+jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
+jest.mock('@expo/dom-webview', () => ({ DomWebView: 'DomWebView' }));
+
 // Loaded via require in beforeAll (not top-level await, not static import) so
 // this suite runs under both runners: Bun registers jest.mock calls before the
 // load, Jest hoists them, and both provide CommonJS require.
@@ -116,5 +119,57 @@ describe('App', () => {
       },
     );
     expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it('previews the exact html it exports to PDF', async () => {
+    const Print = require<typeof import('expo-print')>('expo-print');
+    (Print.printToFileAsync as jest.Mock).mockClear();
+    const renderer = renderApp();
+
+    press(findByLabel(renderer.root, 'Preview worksheet button')[0]);
+    const previewHtml = findByLabel(renderer.root, 'Worksheet preview')[0].props.source.html;
+    expect(previewHtml).toContain('<!DOCTYPE html>');
+
+    await pressAsync(findByLabel(renderer.root, 'Generate PDF from preview button')[0]);
+    expect(Print.printToFileAsync).toHaveBeenCalledWith({ html: previewHtml, base64: true });
+  });
+
+  it('returns to the form from the preview with inputs intact', () => {
+    const renderer = renderApp();
+    const lettersInput = findByLabel(renderer.root, 'Letters input')[0];
+    act(() => lettersInput.props.onChangeText('XYZ'));
+
+    press(findByLabel(renderer.root, 'Preview worksheet button')[0]);
+    press(findByLabel(renderer.root, 'Back to editing button')[0]);
+
+    expect(findByLabel(renderer.root, 'Worksheet preview')).toHaveLength(0);
+    expect(findByLabel(renderer.root, 'Letters input')[0].props.value).toBe('XYZ');
+  });
+
+  it('does not open the preview when there is no content', () => {
+    const { Alert } = require<typeof import('react-native')>('react-native');
+    (Alert.alert as jest.Mock).mockClear();
+    const renderer = renderApp();
+    act(() => findByLabel(renderer.root, 'Letters input')[0].props.onChangeText(''));
+
+    press(findByLabel(renderer.root, 'Preview worksheet button')[0]);
+
+    expect(Alert.alert).toHaveBeenCalledWith('Missing content', 'Add at least one item before generating.');
+    expect(findByLabel(renderer.root, 'Worksheet preview')).toHaveLength(0);
+  });
+
+  it('shares the exported PDF from the preview', async () => {
+    const Sharing = require<typeof import('expo-sharing')>('expo-sharing');
+    (Sharing.shareAsync as jest.Mock).mockClear();
+    const renderer = renderApp();
+
+    press(findByLabel(renderer.root, 'Preview worksheet button')[0]);
+    await pressAsync(findByLabel(renderer.root, 'Generate PDF from preview button')[0]);
+    await pressAsync(findByLabel(renderer.root, 'Share PDF from preview button')[0]);
+
+    expect(Sharing.shareAsync).toHaveBeenCalledWith(
+      expect.stringMatching(/^file:\/\/\/scoped-cache\/worksheet-\d+\.pdf$/),
+      expect.objectContaining({ mimeType: 'application/pdf' }),
+    );
   });
 });

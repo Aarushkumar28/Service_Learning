@@ -4,7 +4,12 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { renderMultipleVersionsHtml } from '../../render/render-multiple';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-jest.mock('react-native', () => ({ Text: 'Text' }));
+jest.mock('react-native', () => ({
+  View: 'View',
+  Text: 'Text',
+  Button: 'Button',
+  StyleSheet: { create: (obj: object) => obj },
+}));
 jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
 jest.mock('@expo/dom-webview', () => ({ DomWebView: 'DomWebView' }));
 
