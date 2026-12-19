@@ -7,8 +7,34 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 jest.mock('react-native', () => ({
   View: 'View',
   Text: 'Text',
-  Button: 'Button',
+  TextInput: 'TextInput',
+  Pressable: 'Pressable',
+  ScrollView: 'ScrollView',
+  ActivityIndicator: 'ActivityIndicator',
+  Alert: { alert: jest.fn() },
+  Platform: { OS: 'ios' },
   StyleSheet: { create: (obj: object) => obj },
+  useColorScheme: () => 'light',
+  AccessibilityInfo: {
+    isReduceMotionEnabled: async () => false,
+    addEventListener: () => ({ remove: () => undefined }),
+  },
+  Animated: {
+    View: 'AnimatedView',
+    Value: class {
+      value: number;
+      constructor(value: number) {
+        this.value = value;
+      }
+      setValue(value: number) {
+        this.value = value;
+      }
+    },
+    timing: () => ({
+      start: (callback?: (result: { finished: boolean }) => void) => callback?.({ finished: true }),
+    }),
+  },
+  Easing: { out: (easing: unknown) => easing, cubic: () => 0 },
 }));
 jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
 jest.mock('@expo/dom-webview', () => ({ DomWebView: 'DomWebView' }));
