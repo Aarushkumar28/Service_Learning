@@ -1,6 +1,6 @@
 // story: e02s06
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 // Static HTML loads at about:blank. Route all other URLs through this
@@ -23,6 +23,11 @@ export function WorksheetPreview({ html }: { html: string }): React.JSX.Element 
       dataDetectorTypes="none"
       scalesPageToFit
       scrollEnabled
+      style={styles.webview}
     />
   );
 }
+
+const styles = StyleSheet.create({
+  webview: { flex: 1 },
+});

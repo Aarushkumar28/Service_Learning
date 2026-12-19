@@ -1,6 +1,6 @@
 // story: e02s06
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { DomWebView } from '@expo/dom-webview';
 
 // Expo's Android DOM view takes a URI. Keep the worksheet out of its
@@ -23,6 +23,11 @@ export function WorksheetPreview({ html }: { html: string }): React.JSX.Element 
       accessibilityLabel="Worksheet preview"
       source={{ uri: localPreviewUri(html) }}
       scrollEnabled
+      style={styles.webview}
     />
   );
 }
+
+const styles = StyleSheet.create({
+  webview: { flex: 1 },
+});

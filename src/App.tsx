@@ -14,11 +14,11 @@ import * as Sharing from 'expo-sharing';
 import { alphabetWritingPracticeTemplate } from './templates/alphabet-writing-practice';
 import { matchTheFollowingTemplate } from './templates/match-the-following';
 import { whichIsBiggerTemplate } from './templates/which-is-bigger';
+import { buildTemplate, templateHasContent, type TemplateId } from './templates/build-template';
 import { generateMultipleVersions } from './render/generate-multiple-versions';
 import { renderMultipleVersionsHtml } from './render/render-multiple';
 import { exportWorksheetPdf } from './pdf/export-worksheet-pdf';
-
-type TemplateId = 'alphabet' | 'match' | 'bigger';
+import { WorksheetPreviewPanel } from './preview/WorksheetPreviewPanel';
 
 const TEMPLATE_OPTIONS: { id: TemplateId; label: string }[] = [
   { id: 'alphabet', label: 'Alphabet writing' },
@@ -38,30 +38,6 @@ const DEFAULT_COMPARISONS = whichIsBiggerTemplate.defaultComparisons
   .map((c) => `${c.valueA}|${c.valueB}`)
   .join('\n');
 
-function parsePairs(text: string) {
-  return text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const [left, ...rest] = line.split('=');
-      return { left: (left || '').trim(), right: rest.join('=').trim() };
-    })
-    .filter((p) => p.left && p.right);
-}
-
-function parseComparisons(text: string) {
-  return text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const [valueA, valueB] = line.split('|').map((part) => part.trim());
-      return { valueA, valueB };
-    })
-    .filter((c) => c.valueA && c.valueB);
-}
-
 export default function App() {
   const [templateId, setTemplateId] = useState<TemplateId>('alphabet');
   const [letters, setLetters] = useState(DEFAULT_LETTERS);
@@ -70,40 +46,27 @@ export default function App() {
   const [fontSize, setFontSize] = useState(alphabetWritingPracticeTemplate.defaultFontSize);
   const [versions, setVersions] = useState(1);
   const [uri, setUri] = useState<string | null>(null);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
 
-  const buildTemplate = () => {
-    if (templateId === 'alphabet') {
-      const items = letters
-        .split('')
-        .map((c) => c.trim())
-        .filter(Boolean)
-        .map((c) => ({ character: c, traceCount: 3 }));
-      return { ...alphabetWritingPracticeTemplate, defaultLetters: items, defaultFontSize: fontSize };
+  const buildWorksheetHtml = (): string | null => {
+    const template = buildTemplate({ templateId, letters, pairs, comparisons, fontSize });
+    if (!templateHasContent(template)) {
+      Alert.alert('Missing content', 'Add at least one item before generating.');
+      return null;
     }
-    if (templateId === 'match') {
-      return { ...matchTheFollowingTemplate, defaultPairs: parsePairs(pairs), defaultFontSize: fontSize };
-    }
-    return {
-      ...whichIsBiggerTemplate,
-      defaultComparisons: parseComparisons(comparisons),
-      defaultFontSize: fontSize,
-    };
+    const safeVersions = Math.max(1, Math.min(20, Math.floor(versions) || 1));
+    return renderMultipleVersionsHtml(generateMultipleVersions(template, safeVersions), 'Worksheet');
+  };
+
+  const handlePreview = () => {
+    const html = buildWorksheetHtml();
+    if (html !== null) setPreviewHtml(html);
   };
 
   const handleGenerate = async () => {
-    const template = buildTemplate();
-    if (
-      ('defaultLetters' in template && template.defaultLetters.length === 0) ||
-      ('defaultPairs' in template && template.defaultPairs.length === 0) ||
-      ('defaultComparisons' in template && template.defaultComparisons.length === 0)
-    ) {
-      Alert.alert('Missing content', 'Add at least one item before generating.');
-      return;
-    }
+    const html = buildWorksheetHtml();
+    if (html === null) return;
     try {
-      const safeVersions = Math.max(1, Math.min(20, Math.floor(versions) || 1));
-      const pages = generateMultipleVersions(template, safeVersions);
-      const html = renderMultipleVersionsHtml(pages, 'Worksheet');
       const result = await exportWorksheetPdf(html);
       setUri(result.uri);
     } catch (error) {
@@ -130,6 +93,18 @@ export default function App() {
       Alert.alert('Share failed', message || 'Unknown error');
     }
   };
+
+  if (previewHtml !== null) {
+    return (
+      <WorksheetPreviewPanel
+        html={previewHtml}
+        pdfUri={uri}
+        onBackToEditing={() => setPreviewHtml(null)}
+        onGeneratePdf={handleGenerate}
+        onSharePdf={handleShare}
+      />
+    );
+  }
 
   return (
     <ScrollView style={styles.container} accessibilityLabel="Worksheet App">
@@ -226,6 +201,11 @@ export default function App() {
         accessibilityRole="adjustable"
       />
 
+      <Button
+        title="Preview"
+        onPress={handlePreview}
+        accessibilityLabel="Preview worksheet button"
+      />
       <Button
         title="Generate PDF"
         onPress={handleGenerate}
