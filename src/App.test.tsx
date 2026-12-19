@@ -8,12 +8,33 @@ jest.mock('react-native', () => ({
   View: 'View',
   Text: 'Text',
   TextInput: 'TextInput',
-  Button: 'Button',
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
-  StyleSheet: { create: (obj: any) => obj },
-  Platform: { OS: 'ios' },
+  ActivityIndicator: 'ActivityIndicator',
   Alert: { alert: jest.fn() },
+  Platform: { OS: 'ios' },
+  StyleSheet: { create: (obj: object) => obj },
+  useColorScheme: () => 'light',
+  AccessibilityInfo: {
+    isReduceMotionEnabled: async () => false,
+    addEventListener: () => ({ remove: () => undefined }),
+  },
+  Animated: {
+    View: 'AnimatedView',
+    Value: class {
+      value: number;
+      constructor(value: number) {
+        this.value = value;
+      }
+      setValue(value: number) {
+        this.value = value;
+      }
+    },
+    timing: () => ({
+      start: (callback?: (result: { finished: boolean }) => void) => callback?.({ finished: true }),
+    }),
+  },
+  Easing: { out: (easing: unknown) => easing, cubic: () => 0 },
 }));
 
 jest.mock('expo-print', () => ({
@@ -33,6 +54,14 @@ jest.mock('expo-file-system/legacy', () => ({
 jest.mock('expo-sharing', () => ({
   isAvailableAsync: jest.fn(async () => true),
   shareAsync: jest.fn(async () => ({})),
+}));
+
+jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
+jest.mock('@expo/dom-webview', () => ({ DomWebView: 'DomWebView' }));
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaProvider: 'SafeAreaProvider',
+  SafeAreaView: 'SafeAreaView',
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 // Loaded via require in beforeAll (not top-level await, not static import) so
@@ -55,7 +84,8 @@ function renderApp(): ReactTestRenderer {
 
 function findByLabel(root: ReactTestInstance, label: string) {
   return root.findAll(
-    (node: ReactTestInstance) => node.props?.accessibilityLabel === label,
+    (node: ReactTestInstance) =>
+      typeof node.type === 'string' && node.props?.accessibilityLabel === label,
   );
 }
 
@@ -116,5 +146,84 @@ describe('App', () => {
       },
     );
     expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it('previews the exact html it exports to PDF', async () => {
+    const Print = require<typeof import('expo-print')>('expo-print');
+    (Print.printToFileAsync as jest.Mock).mockClear();
+    const renderer = renderApp();
+
+    press(findByLabel(renderer.root, 'Preview worksheet button')[0]);
+    const previewHtml = findByLabel(renderer.root, 'Worksheet preview')[0].props.source.html;
+    expect(previewHtml).toContain('<!DOCTYPE html>');
+
+    await pressAsync(findByLabel(renderer.root, 'Generate PDF from preview button')[0]);
+    expect(Print.printToFileAsync).toHaveBeenCalledWith({ html: previewHtml, base64: true });
+  });
+
+  it('returns to the form from the preview with inputs intact', () => {
+    const renderer = renderApp();
+    const lettersInput = findByLabel(renderer.root, 'Letters input')[0];
+    act(() => lettersInput.props.onChangeText('XYZ'));
+
+    press(findByLabel(renderer.root, 'Preview worksheet button')[0]);
+    press(findByLabel(renderer.root, 'Back to editing button')[0]);
+
+    expect(findByLabel(renderer.root, 'Worksheet preview')).toHaveLength(0);
+    expect(findByLabel(renderer.root, 'Letters input')[0].props.value).toBe('XYZ');
+  });
+
+  it('does not open the preview when there is no content', () => {
+    const renderer = renderApp();
+    act(() => findByLabel(renderer.root, 'Letters input')[0].props.onChangeText(''));
+
+    press(findByLabel(renderer.root, 'Preview worksheet button')[0]);
+
+    expect(findByLabel(renderer.root, 'Worksheet preview')).toHaveLength(0);
+    expect(
+      renderer.root.findAll(
+        (node) => node.props?.children === 'Add at least one item to preview or generate a PDF.',
+      ),
+    ).not.toHaveLength(0);
+  });
+
+  it('shows a busy state while the PDF generates, then clears it', async () => {
+    const Print = require<typeof import('expo-print')>('expo-print');
+    let finishPrint!: (value: { uri: string; numberOfPages: number; base64: string }) => void;
+    (Print.printToFileAsync as jest.Mock).mockImplementationOnce(
+      () => new Promise((resolve) => { finishPrint = resolve; }),
+    );
+    const renderer = renderApp();
+
+    let pending!: Promise<void>;
+    act(() => {
+      pending = findByLabel(renderer.root, 'Generate PDF button')[0].props.onPress();
+    });
+    expect(
+      findByLabel(renderer.root, 'Generate PDF button')[0].props.accessibilityState,
+    ).toMatchObject({ busy: true });
+
+    await act(async () => {
+      finishPrint({ uri: 'file:///tmp/test.pdf', numberOfPages: 1, base64: 'JVBERi0=' });
+      await pending;
+    });
+    expect(
+      findByLabel(renderer.root, 'Generate PDF button')[0].props.accessibilityState,
+    ).toMatchObject({ busy: false });
+  });
+
+  it('shares the exported PDF from the preview', async () => {
+    const Sharing = require<typeof import('expo-sharing')>('expo-sharing');
+    (Sharing.shareAsync as jest.Mock).mockClear();
+    const renderer = renderApp();
+
+    press(findByLabel(renderer.root, 'Preview worksheet button')[0]);
+    await pressAsync(findByLabel(renderer.root, 'Generate PDF from preview button')[0]);
+    await pressAsync(findByLabel(renderer.root, 'Share PDF from preview button')[0]);
+
+    expect(Sharing.shareAsync).toHaveBeenCalledWith(
+      expect.stringMatching(/^file:\/\/\/scoped-cache\/worksheet-\d+\.pdf$/),
+      expect.objectContaining({ mimeType: 'application/pdf' }),
+    );
   });
 });
