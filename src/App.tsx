@@ -1,15 +1,7 @@
 // story: e01s01
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  Button,
-  StyleSheet,
-  Alert,
-  ScrollView,
-  Pressable,
-} from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as Sharing from 'expo-sharing';
 import { alphabetWritingPracticeTemplate } from './templates/alphabet-writing-practice';
 import { matchTheFollowingTemplate } from './templates/match-the-following';
@@ -19,26 +11,44 @@ import { generateMultipleVersions } from './render/generate-multiple-versions';
 import { renderMultipleVersionsHtml } from './render/render-multiple';
 import { exportWorksheetPdf } from './pdf/export-worksheet-pdf';
 import { WorksheetPreviewPanel } from './preview/WorksheetPreviewPanel';
+import { AppButton } from './ui/app-button';
+import { Field } from './ui/field';
+import { Section } from './ui/section';
+import { TemplatePicker, type TemplateOption } from './ui/template-picker';
+import { spacing, typeScale, useTheme } from './ui/theme';
 
-const TEMPLATE_OPTIONS: { id: TemplateId; label: string }[] = [
+const TEMPLATE_OPTIONS: TemplateOption[] = [
   { id: 'alphabet', label: 'Alphabet writing' },
   { id: 'match', label: 'Match the following' },
   { id: 'bigger', label: 'Which is bigger' },
 ];
 
 const DEFAULT_LETTERS = alphabetWritingPracticeTemplate.defaultLetters
-  .map((e) => e.character)
+  .map((entry) => entry.character)
   .join('');
 
 const DEFAULT_PAIRS = matchTheFollowingTemplate.defaultPairs
-  .map((p) => `${p.left}=${p.right}`)
+  .map((pair) => `${pair.left}=${pair.right}`)
   .join('\n');
 
 const DEFAULT_COMPARISONS = whichIsBiggerTemplate.defaultComparisons
-  .map((c) => `${c.valueA}|${c.valueB}`)
+  .map((comparison) => `${comparison.valueA}|${comparison.valueB}`)
   .join('\n');
 
-export default function App() {
+const MIN_VERSIONS = 1;
+const MAX_VERSIONS = 20;
+const CONTENT_ERROR = 'Add at least one item to preview or generate a PDF.';
+
+export default function App(): React.JSX.Element {
+  return (
+    <SafeAreaProvider>
+      <WorksheetApp />
+    </SafeAreaProvider>
+  );
+}
+
+function WorksheetApp(): React.JSX.Element {
+  const { colors } = useTheme();
   const [templateId, setTemplateId] = useState<TemplateId>('alphabet');
   const [letters, setLetters] = useState(DEFAULT_LETTERS);
   const [pairs, setPairs] = useState(DEFAULT_PAIRS);
@@ -47,14 +57,18 @@ export default function App() {
   const [versions, setVersions] = useState(1);
   const [uri, setUri] = useState<string | null>(null);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [showContentError, setShowContentError] = useState(false);
+
+  const template = buildTemplate({ templateId, letters, pairs, comparisons, fontSize });
+  const contentError = showContentError && !templateHasContent(template) ? CONTENT_ERROR : null;
 
   const buildWorksheetHtml = (): string | null => {
-    const template = buildTemplate({ templateId, letters, pairs, comparisons, fontSize });
     if (!templateHasContent(template)) {
-      Alert.alert('Missing content', 'Add at least one item before generating.');
+      setShowContentError(true);
       return null;
     }
-    const safeVersions = Math.max(1, Math.min(20, Math.floor(versions) || 1));
+    const safeVersions = Math.max(MIN_VERSIONS, Math.min(MAX_VERSIONS, Math.floor(versions) || 1));
     return renderMultipleVersionsHtml(generateMultipleVersions(template, safeVersions), 'Worksheet');
   };
 
@@ -66,12 +80,15 @@ export default function App() {
   const handleGenerate = async () => {
     const html = buildWorksheetHtml();
     if (html === null) return;
+    setIsExporting(true);
     try {
       const result = await exportWorksheetPdf(html);
       setUri(result.uri);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       Alert.alert('Generate failed', message || 'Unknown error');
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -99,6 +116,7 @@ export default function App() {
       <WorksheetPreviewPanel
         html={previewHtml}
         pdfUri={uri}
+        generating={isExporting}
         onBackToEditing={() => setPreviewHtml(null)}
         onGeneratePdf={handleGenerate}
         onSharePdf={handleShare}
@@ -107,169 +125,130 @@ export default function App() {
   }
 
   return (
-    <ScrollView style={styles.container} accessibilityLabel="Worksheet App">
-      <Text style={styles.title} accessibilityLabel="App title">
-        Worksheet App
-      </Text>
+    <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
+      >
+        <Text accessibilityLabel="App title" style={[styles.title, { color: colors.ink }]}>
+          Worksheet App
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.inkSecondary }]}>
+          Pick a template, preview it, then create a printable PDF.
+        </Text>
 
-      <Text style={styles.label}>Template</Text>
-      <View style={styles.pickerRow}>
-        {TEMPLATE_OPTIONS.map((opt) => (
-          <Pressable
-            key={opt.id}
-            onPress={() => setTemplateId(opt.id)}
-            accessibilityLabel={`Template: ${opt.id}`}
-            accessibilityRole="button"
-            style={[styles.pickerButton, templateId === opt.id && styles.pickerButtonActive]}
-          >
-            <Text style={templateId === opt.id ? styles.pickerTextActive : styles.pickerText}>
-              {opt.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {templateId === 'alphabet' && (
-        <>
-          <Text style={styles.label} accessibilityLabel="Letters label">
-            Letters
-          </Text>
-          <TextInput
-            style={styles.input}
-            value={letters}
-            onChangeText={setLetters}
-            accessibilityLabel="Letters input"
-            accessibilityRole="text"
-            autoCapitalize="characters"
+        <Section title="Template">
+          <TemplatePicker
+            options={TEMPLATE_OPTIONS}
+            selected={templateId}
+            onSelect={setTemplateId}
           />
-        </>
-      )}
+        </Section>
 
-      {templateId === 'match' && (
-        <>
-          <Text style={styles.label} accessibilityLabel="Pairs label">
-            Pairs (left=right, one per line)
-          </Text>
-          <TextInput
-            style={[styles.input, styles.multiline]}
-            value={pairs}
-            onChangeText={setPairs}
-            accessibilityLabel="Pairs input"
-            accessibilityRole="text"
-            multiline
+        <Section title="Content">
+          {templateId === 'alphabet' && (
+            <Field
+              label="Letters"
+              value={letters}
+              onChangeText={setLetters}
+              accessibilityLabel="Letters input"
+              autoCapitalize="characters"
+              error={contentError}
+            />
+          )}
+          {templateId === 'match' && (
+            <Field
+              label="Pairs (left=right, one per line)"
+              value={pairs}
+              onChangeText={setPairs}
+              accessibilityLabel="Pairs input"
+              multiline
+              error={contentError}
+            />
+          )}
+          {templateId === 'bigger' && (
+            <Field
+              label="Comparisons (itemA | itemB, one per line)"
+              value={comparisons}
+              onChangeText={setComparisons}
+              accessibilityLabel="Comparisons input"
+              multiline
+              error={contentError}
+            />
+          )}
+        </Section>
+
+        <Section title="Layout">
+          <Field
+            label="Font size"
+            value={String(fontSize)}
+            onChangeText={(text) => setFontSize(parseInt(text, 10) || fontSize)}
+            accessibilityLabel="Font size input"
+            keyboardType="numeric"
+            hint="Larger text is easier for children to read."
           />
-        </>
-      )}
+        </Section>
 
-      {templateId === 'bigger' && (
-        <>
-          <Text style={styles.label} accessibilityLabel="Comparisons label">
-            Comparisons (itemA | itemB, one per line)
-          </Text>
-          <TextInput
-            style={[styles.input, styles.multiline]}
-            value={comparisons}
-            onChangeText={setComparisons}
-            accessibilityLabel="Comparisons input"
-            accessibilityRole="text"
-            multiline
+        <Section title="Copies">
+          <Field
+            label="Number of versions"
+            value={String(versions)}
+            onChangeText={(text) => setVersions(parseInt(text, 10) || MIN_VERSIONS)}
+            accessibilityLabel="Version count input"
+            keyboardType="numeric"
+            hint={`${MIN_VERSIONS}–${MAX_VERSIONS}; extra values are clamped.`}
           />
-        </>
-      )}
+        </Section>
 
-      <Text style={styles.label} accessibilityLabel="Font size label">
-        Font size
-      </Text>
-      <TextInput
-        style={styles.input}
-        value={String(fontSize)}
-        onChangeText={(t) => setFontSize(parseInt(t, 10) || fontSize)}
-        keyboardType="numeric"
-        accessibilityLabel="Font size input"
-        accessibilityRole="adjustable"
-      />
-
-      <Text style={styles.label} accessibilityLabel="Version count label">
-        Number of versions
-      </Text>
-      <TextInput
-        style={styles.input}
-        value={String(versions)}
-        onChangeText={(t) => setVersions(parseInt(t, 10) || 1)}
-        keyboardType="numeric"
-        accessibilityLabel="Version count input"
-        accessibilityRole="adjustable"
-      />
-
-      <Button
-        title="Preview"
-        onPress={handlePreview}
-        accessibilityLabel="Preview worksheet button"
-      />
-      <Button
-        title="Generate PDF"
-        onPress={handleGenerate}
-        accessibilityLabel="Generate PDF button"
-      />
-      {uri && (
-        <View style={styles.shareRow}>
-          <Button
-            title="Share PDF"
-            onPress={handleShare}
-            accessibilityLabel="Share PDF button"
+        <View style={styles.actions}>
+          <AppButton
+            variant="primary"
+            title="Generate PDF"
+            accessibilityLabel="Generate PDF button"
+            onPress={handleGenerate}
+            loading={isExporting}
           />
+          <AppButton
+            variant="secondary"
+            title="Preview"
+            accessibilityLabel="Preview worksheet button"
+            onPress={handlePreview}
+            disabled={isExporting}
+          />
+          {uri ? (
+            <AppButton
+              variant="secondary"
+              title="Share PDF"
+              accessibilityLabel="Share PDF button"
+              onPress={handleShare}
+            />
+          ) : null}
         </View>
-      )}
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 16,
+  screen: {
     flex: 1,
   },
+  content: {
+    padding: spacing.md,
+    paddingBottom: spacing.xl,
+  },
   title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 16,
+    fontSize: typeScale.title,
+    fontWeight: '700',
   },
-  label: {
-    fontSize: 16,
-    marginTop: 12,
-    marginBottom: 4,
+  subtitle: {
+    fontSize: typeScale.body,
+    marginTop: spacing.xs,
   },
-  pickerRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 4,
-  },
-  pickerButton: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  pickerButtonActive: {
-    backgroundColor: '#2563eb',
-    borderColor: '#2563eb',
-  },
-  pickerText: { color: '#222' },
-  pickerTextActive: { color: '#fff', fontWeight: '600' },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    padding: 8,
-    fontSize: 16,
-    marginBottom: 8,
-    borderRadius: 6,
-  },
-  multiline: {
-    minHeight: 96,
-    textAlignVertical: 'top',
-  },
-  shareRow: {
-    marginTop: 12,
+  actions: {
+    marginTop: spacing.xl,
+    gap: spacing.sm,
   },
 });
