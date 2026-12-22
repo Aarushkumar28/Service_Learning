@@ -1,7 +1,7 @@
 // story: e02s06
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { spacing, typeScale, useTheme } from './theme';
+import { Text } from 'react-native';
+import { Card, CardContent } from '../components/card';
 
 export interface SectionProps {
   title: string;
@@ -9,24 +9,14 @@ export interface SectionProps {
 }
 
 export function Section({ title, children }: SectionProps): React.JSX.Element {
-  const { colors } = useTheme();
-
   return (
-    <View style={styles.section}>
-      <Text style={[styles.title, { color: colors.inkSecondary }]}>{title.toUpperCase()}</Text>
-      {children}
-    </View>
+    <Card variant="muted" size="compact" className="mt-6">
+      <CardContent>
+        <Text className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
+          {title.toUpperCase()}
+        </Text>
+        {children}
+      </CardContent>
+    </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  section: {
-    marginTop: spacing.lg,
-  },
-  title: {
-    fontSize: typeScale.section,
-    fontWeight: '600',
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
-});

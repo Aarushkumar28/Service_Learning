@@ -1,7 +1,7 @@
 // story: e02s06
 import React from 'react';
-import { StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
-import { radius, spacing, typeScale, useTheme } from './theme';
+import { Text, View, type KeyboardTypeOptions } from 'react-native';
+import { Input } from '../components/input';
 
 export interface FieldProps {
   label: string;
@@ -26,65 +26,21 @@ export function Field({
   keyboardType,
   autoCapitalize,
 }: FieldProps): React.JSX.Element {
-  const { colors } = useTheme();
-
   return (
-    <View style={styles.container}>
-      <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
-      <TextInput
-        style={[
-          styles.input,
-          multiline && styles.multiline,
-          {
-            backgroundColor: colors.surface,
-            borderColor: error ? colors.danger : colors.border,
-            color: colors.ink,
-          },
-        ]}
+    <View>
+      <Input
+        label={label}
         value={value}
         onChangeText={onChangeText}
         accessibilityLabel={accessibilityLabel}
+        error={error ?? undefined}
         multiline={multiline}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
       />
-      {error ? (
-        <Text
-          accessibilityLiveRegion="polite"
-          style={[styles.support, { color: colors.danger }]}
-        >
-          {error}
-        </Text>
-      ) : hint ? (
-        <Text style={[styles.support, { color: colors.inkSecondary }]}>{hint}</Text>
+      {!error && hint ? (
+        <Text className="mt-1 px-1 text-xs text-muted">{hint}</Text>
       ) : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    marginBottom: spacing.md,
-  },
-  label: {
-    fontSize: typeScale.label,
-    fontWeight: '600',
-    marginBottom: spacing.xs,
-  },
-  input: {
-    minHeight: 44,
-    borderWidth: 1,
-    borderRadius: radius.control,
-    paddingHorizontal: spacing.sm + spacing.xs,
-    paddingVertical: spacing.sm + spacing.xs,
-    fontSize: typeScale.body,
-  },
-  multiline: {
-    minHeight: 96,
-    textAlignVertical: 'top',
-  },
-  support: {
-    fontSize: typeScale.caption,
-    marginTop: spacing.xs,
-  },
-});

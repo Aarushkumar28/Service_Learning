@@ -11,12 +11,16 @@ jest.mock('react-native', () => ({
   ScrollView: 'ScrollView',
   ActivityIndicator: 'ActivityIndicator',
   Alert: { alert: jest.fn() },
-  Platform: { OS: 'ios' },
+  Platform: {
+    OS: 'ios',
+    select: (options: Record<string, unknown>) => options.ios ?? options.default,
+  },
   StyleSheet: { create: (obj: object) => obj },
   useColorScheme: () => 'light',
   AccessibilityInfo: {
     isReduceMotionEnabled: async () => false,
     addEventListener: () => ({ remove: () => undefined }),
+    announceForAccessibility: jest.fn(),
   },
   Animated: {
     View: 'AnimatedView',
@@ -34,6 +38,60 @@ jest.mock('react-native', () => ({
     }),
   },
   Easing: { out: (easing: unknown) => easing, cubic: () => 0 },
+}));
+jest.mock('react-native-reanimated', () => {
+  const invokeFinished = (callback: unknown) => {
+    if (typeof callback === 'function') callback(true);
+  };
+  return {
+    __esModule: true,
+    default: {
+      View: 'AnimatedView',
+      Text: 'AnimatedText',
+      createAnimatedComponent: (component: unknown) => component,
+    },
+    useSharedValue: (initial: unknown) => ({ value: initial }),
+    useAnimatedStyle: () => ({}),
+    withSpring: (to: unknown, _config?: unknown, callback?: unknown) => {
+      invokeFinished(callback);
+      return to;
+    },
+    withTiming: (to: unknown, _config?: unknown, callback?: unknown) => {
+      invokeFinished(callback);
+      return to;
+    },
+    withSequence: (...values: unknown[]) => values[values.length - 1],
+    withRepeat: (value: unknown) => value,
+    withDelay: (_delay: number, value: unknown) => value,
+    cancelAnimation: () => undefined,
+    interpolate: (_value: number, _input: number[], output: number[]) => output[0],
+    interpolateColor: (_value: number, _input: number[], output: unknown[]) => output[0],
+    useReducedMotion: () => false,
+    ReduceMotion: { System: 'system', Never: 'never', Always: 'always' },
+    Easing: {
+      linear: (value: number) => value,
+      ease: (value: number) => value,
+      quad: (value: number) => value,
+      cubic: (value: number) => value,
+      bezier: () => (value: number) => value,
+      out: (fn: (value: number) => number) => fn,
+      in: (fn: (value: number) => number) => fn,
+      inOut: (fn: (value: number) => number) => fn,
+    },
+  };
+});
+jest.mock('react-native-worklets', () => ({
+  scheduleOnRN: (fn: (...args: unknown[]) => unknown, ...args: unknown[]) => fn(...args),
+}));
+jest.mock('uniwind', () => ({
+  useResolveClassNames: () => ({
+    color: '#000000',
+    backgroundColor: '#000000',
+    borderColor: '#000000',
+    borderTopColor: '#000000',
+  }),
+  useUniwind: () => ({ theme: 'light' }),
+  Uniwind: { setTheme: jest.fn() },
 }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: 'SafeAreaProvider',
@@ -134,4 +192,27 @@ test('share appears only after a pdf exists and calls the share callback', () =>
   });
   act(() => findByLabel(panel, 'Share PDF from preview button')[0].props.onPress());
   expect(shareCalls).toBe(1);
+});
+
+test('renders an inline alert passed from the app and dismisses it', () => {
+  let dismissCalls = 0;
+  let panel!: ReactTestRenderer;
+  act(() => {
+    panel = create(
+      <WorksheetPreviewPanel
+        html="<p>Worksheet</p>"
+        pdfUri={null}
+        onBackToEditing={noop}
+        onGeneratePdf={noop}
+        onSharePdf={noop}
+        alert={{ title: 'Generate failed', message: 'Printer exploded' }}
+        onDismissAlert={() => { dismissCalls += 1; }}
+      />,
+    );
+  });
+
+  const titles = panel.root.findAll((node) => node.props?.children === 'Generate failed');
+  expect(titles.length).toBeGreaterThan(0);
+  act(() => findByLabel(panel, 'Dismiss alert')[0].props.onPress({ defaultPrevented: false }));
+  expect(dismissCalls).toBe(1);
 });

@@ -1,8 +1,11 @@
 // story: e02s06
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AnimatedBadge } from '../components/animated-badge';
+import { Button } from '../components/button';
 import { AppButton } from '../ui/app-button';
+import { InlineAlert, type InlineAlertMessage } from '../ui/inline-alert';
 import { radius, spacing, typeScale, useTheme } from '../ui/theme';
 import { WorksheetPreview } from './WorksheetPreview';
 
@@ -13,6 +16,12 @@ export interface WorksheetPreviewPanelProps {
   onGeneratePdf: () => void;
   onSharePdf: () => void;
   generating?: boolean;
+  alert?: InlineAlertMessage | null;
+  onDismissAlert?: () => void;
+}
+
+function ignoreDismiss(): void {
+  // Alert is optional on the preview panel.
 }
 
 export function WorksheetPreviewPanel({
@@ -22,20 +31,24 @@ export function WorksheetPreviewPanel({
   onGeneratePdf,
   onSharePdf,
   generating = false,
+  alert = null,
+  onDismissAlert = ignoreDismiss,
 }: WorksheetPreviewPanelProps): React.JSX.Element {
   const { colors } = useTheme();
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.topBar}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to editing button"
-          onPress={onBackToEditing}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-        >
-          <Text style={[styles.backLabel, { color: colors.accent }]}>‹ Back to editing</Text>
-        </Pressable>
+        <View style={styles.backSlot}>
+          <Button
+            variant="ghost"
+            size="md"
+            accessibilityLabel="Back to editing button"
+            onPress={onBackToEditing}
+          >
+            ‹ Back to editing
+          </Button>
+        </View>
         <Text style={[styles.screenTitle, { color: colors.ink }]}>Preview</Text>
         <View style={styles.topBarSpacer} />
       </View>
@@ -50,10 +63,13 @@ export function WorksheetPreviewPanel({
       </View>
 
       {pdfUri ? (
-        <Text style={[styles.status, { color: colors.inkSecondary }]}>PDF ready to share.</Text>
+        <View style={styles.status}>
+          <AnimatedBadge status="success">PDF ready to share.</AnimatedBadge>
+        </View>
       ) : null}
 
       <View style={[styles.bottomBar, { borderTopColor: colors.divider }]}>
+        <InlineAlert alert={alert} onDismiss={onDismissAlert} />
         <AppButton
           variant="primary"
           title="Generate PDF"
@@ -84,16 +100,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  backButton: {
-    minHeight: 44,
-    justifyContent: 'center',
+  backSlot: {
     minWidth: 120,
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-  backLabel: {
-    fontSize: typeScale.body,
+    justifyContent: 'center',
   },
   screenTitle: {
     flex: 1,
@@ -112,8 +121,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   status: {
-    fontSize: typeScale.caption,
-    textAlign: 'center',
+    alignItems: 'center',
     marginTop: spacing.sm,
   },
   bottomBar: {

@@ -1,6 +1,4 @@
 // story: e02s06
-import { useColorScheme } from 'react-native';
-
 export interface Palette {
   background: string;
   surface: string;
@@ -13,28 +11,18 @@ export interface Palette {
   danger: string;
 }
 
+// Hex equivalents of the light theme tokens in src/styles/theme.css (60-30-10 palette).
+// The app is locked to light mode; used for screen chrome alongside beUI Native components.
 const LIGHT: Palette = {
-  background: '#F6F3EE',
-  surface: '#FFFFFF',
-  ink: '#1D1B16',
-  inkSecondary: '#5C574E',
-  border: '#78787D',
-  divider: '#E5E0D8',
-  accent: '#1F6F5C',
-  onAccent: '#FFFFFF',
-  danger: '#B3261E',
-};
-
-const DARK: Palette = {
-  background: '#121110',
-  surface: '#1E1C19',
-  ink: '#F5F2EC',
-  inkSecondary: '#B8B2A7',
-  border: '#8E8E93',
-  divider: '#2E2B27',
-  accent: '#7FD0B8',
-  onAccent: '#0E211B',
-  danger: '#F2B8B5',
+  background: '#ffffff',
+  surface: '#e5e5e5',
+  ink: '#14213d',
+  inkSecondary: '#5c5f69',
+  border: '#777981',
+  divider: '#e1e1e2',
+  accent: '#fca311',
+  onAccent: '#000000',
+  danger: '#b91c1c',
 };
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
@@ -50,6 +38,5 @@ export const typeScale = {
 } as const;
 
 export function useTheme(): { colors: Palette; isDark: boolean } {
-  const isDark = useColorScheme() === 'dark';
-  return { colors: isDark ? DARK : LIGHT, isDark };
+  return { colors: LIGHT, isDark: false };
 }
