@@ -39,7 +39,7 @@ secondary text `#5C574E` on white = 7.18:1.
 - `bun run lint`: clean · `bun run build`: clean
 - `bunx expo install --check`: dependencies up to date
 
-## Device UAT (pending)
+## Device UAT (legacy checklist, completed 2026-12-05)
 
 1. Open the app: title and form sit inside the safe area, in light and dark mode.
 2. Tap each template chip: pressed feedback, selected state visible.
@@ -49,3 +49,30 @@ secondary text `#5C574E` on white = 7.18:1.
    the busy state; Share PDF appears with "PDF ready to share."
 6. Rotate and raise the system text size: nothing clips; the template row wraps.
 7. Turn on Reduce Motion: buttons no longer scale on press.
+
+## Follow-up — beUI Native + Teal on Cool migration (2026-12-22)
+
+Design system moved to beUI Native components on the **Teal on Cool** theme with Uniwind/Tailwind v4 (plan and full record in `specs/tech-architecture/BEUI_NATIVE_PLAN_LATEST.md`).
+
+### Design system
+
+- `global.css` + `src/styles/theme.css` — palette applied with 60-30-10 via Uniwind `@variant light`/`@variant dark` (updated 2026-12-22): light 60% white canvas / 30% alabaster surfaces + prussian ink / 10% orange accent; dark 60% prussian canvas / 30% black surfaces + white-alabaster ink / 10% orange accent. Contrast overrides: black `--color-on-primary` on orange (10.39:1), accessible `--color-field-border`, accessible `--color-destructive`/`--color-success`/`--color-warning`; ink focus border (orange fails 3:1 on light surfaces).
+- **Light mode only (2026-12-22):** `app.json` `userInterfaceStyle: "light"`, `Uniwind.setTheme('light')` at startup in `src/App.tsx`, and `useTheme()` returns the light palette (`isDark: false`); dark tokens remain in theme data but are unreachable while locked.
+- `src/styles/theme-tokens.ts` — TS mirror; `src/styles/__tests__/theme-sync.test.ts` enforces CSS/TS parity.
+- `src/ui/theme.ts` — Teal on Cool hex palette for screen chrome (background, preview frame, top bar).
+- `src/components/*` — copied beUI Native source: `button` (`Button`, `StatefulButton`), `input`, `tabs`, `card`, `alert`, `animated-badge`, `confetti`; shared `src/hooks/*`, `src/primitives/*`, `src/styles/motion.ts`.
+- `src/ui/app-button.tsx`, `field.tsx`, `template-picker.tsx`, `section.tsx`, `inline-alert.tsx` — wrappers keeping prior APIs/accessibility labels.
+- Local beUI source tweaks: Input accessible idle/focus border + multiline 96 pt box; Button secondary/outline `border-field-border`.
+- Deleted `src/ui/pressable-scale.tsx` and `src/ui/use-reduced-motion.ts` (beUI motion + reduced-motion hooks own this now).
+- Inline `Alert` replaces native `Alert.alert` for generation/share failures; `AnimatedBadge` shows "PDF ready to share."; `confetti()` fires on successful PDF export. Liquid Glass deferred as web-only; transitions.dev used as motion rubric only.
+
+### Verification (automated)
+
+- `bun test`: 70 pass / 0 fail · `npm test`: 70 pass / 15 suites
+- `bun run lint`: clean · `bun run build`: clean
+- `bunx expo export --platform android`: bundles successfully (1273 modules)
+- `bunx expo install --check`: dependencies up to date
+
+### Device UAT (pending)
+
+See "Pending Phase 5 device QA" in `specs/tech-architecture/BEUI_NATIVE_PLAN_LATEST.md` (light-mode lock, XL text, VoiceOver/TalkBack, keyboard/multiline, Reduce Motion, PDF/alert/confetti flows).

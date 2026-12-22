@@ -1,8 +1,6 @@
 // story: e02s06
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
-import { PressableScale } from './pressable-scale';
-import { radius, spacing, typeScale, useTheme } from './theme';
+import { Button, StatefulButton } from '../components/button';
 
 export type AppButtonVariant = 'primary' | 'secondary';
 
@@ -23,50 +21,37 @@ export function AppButton({
   loading = false,
   disabled = false,
 }: AppButtonProps): React.JSX.Element {
-  const { colors } = useTheme();
-  const isPrimary = variant === 'primary';
   const isDisabled = disabled || loading;
-  const contentColor = isPrimary ? colors.onAccent : colors.accent;
+
+  if (loading) {
+    return (
+      <StatefulButton
+        variant={variant}
+        size="lg"
+        state="loading"
+        loadingText={title}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ disabled: isDisabled }}
+        onPress={onPress}
+        disabled={isDisabled}
+        className="self-stretch"
+      >
+        {title}
+      </StatefulButton>
+    );
+  }
 
   return (
-    <PressableScale
-      accessibilityRole="button"
+    <Button
+      variant={variant}
+      size="lg"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
-      disabled={isDisabled}
+      accessibilityState={{ disabled: isDisabled, busy: false }}
       onPress={onPress}
-      style={[
-        styles.base,
-        {
-          backgroundColor: isPrimary ? colors.accent : colors.surface,
-          borderColor: isPrimary ? colors.accent : colors.border,
-        },
-        isDisabled && styles.disabled,
-      ]}
+      disabled={isDisabled}
+      className="self-stretch"
     >
-      {loading ? <ActivityIndicator color={contentColor} /> : null}
-      <Text style={[styles.label, { color: contentColor }]}>{title}</Text>
-    </PressableScale>
+      {title}
+    </Button>
   );
 }
-
-const styles = StyleSheet.create({
-  base: {
-    minHeight: 48,
-    borderRadius: radius.control,
-    borderWidth: 1,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  disabled: {
-    opacity: 0.45,
-  },
-  label: {
-    fontSize: typeScale.body,
-    fontWeight: '600',
-  },
-});

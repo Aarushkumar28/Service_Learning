@@ -5,6 +5,7 @@ module.exports = {
   },
   transformIgnorePatterns: ['node_modules'],
   moduleNameMapper: {
+    '\\.css$': '<rootDir>/__mocks__/style-mock.js',
     '^expo-print$': '<rootDir>/__mocks__/expo-print.js',
     '^expo-sharing$': '<rootDir>/__mocks__/expo-sharing.js',
   },

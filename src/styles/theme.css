@@ -1,0 +1,57 @@
+/* beUI theme: Prussian Blue / Orange, 60-30-10.
+   Light: 60% white canvas, 30% alabaster surfaces + prussian ink, 10% orange accent.
+   Dark:  60% prussian canvas, 30% black surfaces + white/alabaster ink, 10% orange accent.
+   Keep in sync with src/styles/theme-tokens.ts — enforced by theme-sync.test.ts. */
+@layer theme {
+  :root {
+    @variant light {
+      --color-background: #ffffff;
+      --color-surface: #e5e5e5;
+      --color-foreground: #14213d;
+      /* Derived prussian + white mix: 6.4:1 on white, 5.08:1 on alabaster. */
+      --color-muted: #5c5f69;
+      --color-border: #e1e1e2;
+      --color-border-strong: #ccccce;
+      --color-primary: #fca311;
+      /* Black on orange = 10.39:1 (white on orange is 2.02:1). */
+      --color-on-primary: #000000;
+      --color-destructive: #b91c1c;
+      --color-success: #166534;
+      --color-warning: #92400e;
+      /* Input boundary needs 3:1: 4.32:1 on white, 3.43:1 on alabaster. */
+      --color-field-border: #777981;
+    }
+  }
+
+  :root {
+    @variant dark {
+      --color-background: #14213d;
+      --color-surface: #000000;
+      --color-foreground: #ffffff;
+      --color-muted: #e5e5e5;
+      --color-border: #3d4252;
+      --color-border-strong: #535662;
+      --color-primary: #fca311;
+      /* Black on orange = 10.39:1. */
+      --color-on-primary: #000000;
+      --color-destructive: #f87171;
+      --color-success: #34d399;
+      --color-warning: #fbbf24;
+      /* Input boundary needs 3:1: 3.34:1 on prussian, 4.39:1 on black. */
+      --color-field-border: #70727a;
+    }
+  }
+
+  /* Tailwind's default monospace stack isn't a font React Native can load. */
+  :root {
+    @variant ios {
+      --font-mono: Menlo;
+    }
+  }
+
+  :root {
+    @variant android {
+      --font-mono: monospace;
+    }
+  }
+}

@@ -1,7 +1,9 @@
 // story: e01s01
+import '../global.css';
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Uniwind } from 'uniwind';
 import * as Sharing from 'expo-sharing';
 import { alphabetWritingPracticeTemplate } from './templates/alphabet-writing-practice';
 import { matchTheFollowingTemplate } from './templates/match-the-following';
@@ -11,11 +13,16 @@ import { generateMultipleVersions } from './render/generate-multiple-versions';
 import { renderMultipleVersionsHtml } from './render/render-multiple';
 import { exportWorksheetPdf } from './pdf/export-worksheet-pdf';
 import { WorksheetPreviewPanel } from './preview/WorksheetPreviewPanel';
+import { ConfettiHost, confetti } from './components/confetti';
 import { AppButton } from './ui/app-button';
 import { Field } from './ui/field';
+import { InlineAlert, type InlineAlertMessage } from './ui/inline-alert';
 import { Section } from './ui/section';
 import { TemplatePicker, type TemplateOption } from './ui/template-picker';
 import { spacing, typeScale, useTheme } from './ui/theme';
+
+// App ships in light mode only (prussian blue / orange 60-30-10 light palette).
+Uniwind.setTheme('light');
 
 const TEMPLATE_OPTIONS: TemplateOption[] = [
   { id: 'alphabet', label: 'Alphabet writing' },
@@ -43,6 +50,7 @@ export default function App(): React.JSX.Element {
   return (
     <SafeAreaProvider>
       <WorksheetApp />
+      <ConfettiHost />
     </SafeAreaProvider>
   );
 }
@@ -59,6 +67,7 @@ function WorksheetApp(): React.JSX.Element {
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [showContentError, setShowContentError] = useState(false);
+  const [inlineAlert, setInlineAlert] = useState<InlineAlertMessage | null>(null);
 
   const template = buildTemplate({ templateId, letters, pairs, comparisons, fontSize });
   const contentError = showContentError && !templateHasContent(template) ? CONTENT_ERROR : null;
@@ -80,13 +89,15 @@ function WorksheetApp(): React.JSX.Element {
   const handleGenerate = async () => {
     const html = buildWorksheetHtml();
     if (html === null) return;
+    setInlineAlert(null);
     setIsExporting(true);
     try {
       const result = await exportWorksheetPdf(html);
       setUri(result.uri);
+      confetti();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      Alert.alert('Generate failed', message || 'Unknown error');
+      setInlineAlert({ title: 'Generate failed', message: message || 'Unknown error' });
     } finally {
       setIsExporting(false);
     }
@@ -94,10 +105,11 @@ function WorksheetApp(): React.JSX.Element {
 
   const handleShare = async () => {
     if (!uri) return;
+    setInlineAlert(null);
     try {
       const available = await Sharing.isAvailableAsync();
       if (!available) {
-        Alert.alert('Unavailable', 'Sharing is not available on this device.');
+        setInlineAlert({ title: 'Unavailable', message: 'Sharing is not available on this device.' });
         return;
       }
       await Sharing.shareAsync(uri, {
@@ -107,7 +119,7 @@ function WorksheetApp(): React.JSX.Element {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      Alert.alert('Share failed', message || 'Unknown error');
+      setInlineAlert({ title: 'Share failed', message: message || 'Unknown error' });
     }
   };
 
@@ -120,6 +132,8 @@ function WorksheetApp(): React.JSX.Element {
         onBackToEditing={() => setPreviewHtml(null)}
         onGeneratePdf={handleGenerate}
         onSharePdf={handleShare}
+        alert={inlineAlert}
+        onDismissAlert={() => setInlineAlert(null)}
       />
     );
   }
@@ -226,6 +240,7 @@ function WorksheetApp(): React.JSX.Element {
             />
           ) : null}
         </View>
+        <InlineAlert alert={inlineAlert} onDismiss={() => setInlineAlert(null)} />
       </ScrollView>
     </SafeAreaView>
   );
