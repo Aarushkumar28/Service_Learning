@@ -218,7 +218,9 @@ describe('App', () => {
     expect(previewHtml).toContain('<!DOCTYPE html>');
 
     await pressAsync(findByLabel(renderer.root, 'Generate PDF from preview button')[0]);
-    expect(Print.printToFileAsync).toHaveBeenCalledWith({ html: previewHtml, base64: true });
+    expect(Print.printToFileAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ html: previewHtml, base64: true }),
+    );
   });
 
   it('returns to the form from the preview with inputs intact', () => {

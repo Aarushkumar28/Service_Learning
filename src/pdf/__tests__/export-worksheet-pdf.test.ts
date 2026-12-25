@@ -1,4 +1,7 @@
 // story: e01s04
+// story: e02s03
+import type { WorksheetPrintOptions } from '../export-worksheet-pdf';
+
 jest.mock('expo-print', () => ({
   printToFileAsync: jest.fn(async () => ({
     uri: 'file:///tmp/test.pdf',
@@ -36,7 +39,22 @@ describe('exportWorksheetPdf', () => {
     expect(Print.printToFileAsync).toHaveBeenCalledWith({
       html: '<h1>Test Worksheet</h1>',
       base64: true,
+      width: 595,
+      height: 842,
     });
+  });
+
+  const paperCases: [WorksheetPrintOptions, number, number][] = [
+    [{ paper: 'a4', orientation: 'portrait' }, 595, 842],
+    [{ paper: 'a4', orientation: 'landscape' }, 842, 595],
+    [{ paper: 'letter', orientation: 'portrait' }, 612, 792],
+    [{ paper: 'letter', orientation: 'landscape' }, 792, 612],
+  ];
+
+  it.each(paperCases)('passes the paper dimensions for %j', async (options, width, height) => {
+    const html = '<h1>Paper settings</h1>';
+    await exportWorksheetPdf(html, options);
+    expect(Print.printToFileAsync).toHaveBeenLastCalledWith({ html, base64: true, width, height });
   });
 
   it('writes the PDF into the shareable cache directory and returns that uri', async () => {
