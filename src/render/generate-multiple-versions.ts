@@ -1,77 +1,64 @@
 // story: e01s04
-import type { AlphabetWritingPracticeTemplate } from '../templates/alphabet-writing-practice';
-import type { MatchTheFollowingTemplate } from '../templates/match-the-following';
-import type { WhichIsBiggerTemplate } from '../templates/which-is-bigger';
+// story: e02s04
+import type { WorksheetTemplate } from '../templates/build-template';
 import { renderAlphabetWorksheet } from './render-alphabet-worksheet';
 import { renderMatchTheFollowing } from './render-match-the-following';
 import { renderWhichIsBigger } from './render-which-is-bigger';
 
-const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const DEFAULT_SEED = 0;
+const UINT32_RANGE = 2 ** 32;
 
-function rotateLetters(letters: string[], count: number): string[][] {
-  const versions: string[][] = [];
-  for (let v = 0; v < count; v++) {
-    const shifted = letters.map((_, i) => ALPHABET[(i + v) % ALPHABET.length]);
-    versions.push(shifted);
-  }
-  return versions;
+// Mulberry32 keeps the shuffle reproducible across JavaScript runtimes.
+function createSeededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value ^= value + Math.imul(value ^ (value >>> 7), 61 | value);
+    return ((value ^ (value >>> 14)) >>> 0) / UINT32_RANGE;
+  };
 }
 
-function rotatePairs(pairs: { left: string; right: string }[], count: number): { left: string; right: string }[][] {
-  const versions: { left: string; right: string }[][] = [];
-  for (let v = 0; v < count; v++) {
-    const shifted = pairs.map((p, i) => ({
-      left: ALPHABET[(i + v) % ALPHABET.length],
-      right: p.right,
-    }));
-    versions.push(shifted);
+function shuffle<T>(items: T[], random: () => number): T[] {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
   }
-  return versions;
+  return shuffled;
 }
 
-function rotateComparisons(comps: { valueA: string; valueB: string }[], count: number): { valueA: string; valueB: string }[][] {
-  const versions: { valueA: string; valueB: string }[][] = [];
-  for (let v = 0; v < count; v++) {
-    const shifted = comps.map((c, i) => ({
-      valueA: ALPHABET[(i + v * 2) % ALPHABET.length],
-      valueB: c.valueB,
-    }));
-    versions.push(shifted);
+function renderVersion(template: WorksheetTemplate, random?: () => number): string {
+  if ('defaultLetters' in template) {
+    const { defaultLetters } = template;
+    return renderAlphabetWorksheet({
+      ...template,
+      defaultLetters: random ? shuffle(defaultLetters, random) : defaultLetters,
+    });
   }
-  return versions;
+  if ('defaultPairs' in template) {
+    const { defaultPairs } = template;
+    if (!random) return renderMatchTheFollowing(template);
+    const rightColumn = shuffle(defaultPairs.map(({ right }) => right), random);
+    return renderMatchTheFollowing({
+      ...template,
+      defaultPairs: defaultPairs.map(({ left }, index) => ({ left, right: rightColumn[index] })),
+    });
+  }
+  const { defaultComparisons } = template;
+  return renderWhichIsBigger({
+    ...template,
+    defaultComparisons: random ? shuffle(defaultComparisons, random) : defaultComparisons,
+  });
 }
 
 export function generateMultipleVersions(
-  template: AlphabetWritingPracticeTemplate | MatchTheFollowingTemplate | WhichIsBiggerTemplate,
+  template: WorksheetTemplate,
   count: number,
+  seed: number = DEFAULT_SEED,
 ): string[] {
-  const versions: string[] = [];
-
-  if ('defaultLetters' in template) {
-    const t = template as AlphabetWritingPracticeTemplate;
-    const letterSets = rotateLetters(t.defaultLetters.map((l) => l.character), count);
-    for (const letters of letterSets) {
-      const variant = {
-        ...t,
-        defaultLetters: letters.map((c) => ({ character: c, traceCount: 3 })),
-      };
-      versions.push(renderAlphabetWorksheet(variant));
-    }
-  } else if ('defaultPairs' in template) {
-    const t = template as MatchTheFollowingTemplate;
-    const pairSets = rotatePairs(t.defaultPairs, count);
-    for (const pairs of pairSets) {
-      const variant = { ...t, defaultPairs: pairs };
-      versions.push(renderMatchTheFollowing(variant));
-    }
-  } else if ('defaultComparisons' in template) {
-    const t = template as WhichIsBiggerTemplate;
-    const compSets = rotateComparisons(t.defaultComparisons, count);
-    for (const comps of compSets) {
-      const variant = { ...t, defaultComparisons: comps };
-      versions.push(renderWhichIsBigger(variant));
-    }
-  }
-
-  return versions;
+  const versionCount = Math.ceil(count);
+  // A single worksheet preserves the teacher's original input order.
+  const random = versionCount > 1 ? createSeededRandom(seed) : undefined;
+  return Array.from({ length: versionCount }, () => renderVersion(template, random));
 }
